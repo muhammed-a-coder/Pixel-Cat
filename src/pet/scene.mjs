@@ -11,7 +11,16 @@ export function buildScene(pet, { scale = 4 } = {}) {
   const mouth = mouthPoint(pet);
 
   if (f.state === 'caught') {
-    items.push({ kind: 'fish', frame: fishFrame(), x: mouth.x, y: mouth.y + 1, flip: pet.facing > 0, rot: 0, front: true });
+    // held in the mouth, not centred on it: the fish's snout meets the cat's
+    items.push({
+      kind: 'fish',
+      frame: fishFrame(),
+      x: mouth.x + pet.facing * 5,
+      y: mouth.y + 1,
+      flip: pet.facing > 0,
+      rot: 0,
+      front: true,
+    });
   } else if (f.state !== 'gone') {
     items.push({
       kind: 'fish',

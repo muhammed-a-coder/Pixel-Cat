@@ -1,0 +1,43 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;overflow:hidden}canvas{display:block}
+</style></head><body><canvas id="c"></canvas>
+<script type="module">
+// Renders the fish on its own, or the cat mid-catch holding it, on a chosen
+// background and zoom. Used to judge the art at the default scale and zoomed in.
+const q = new URLSearchParams(location.search);
+const art = await import('../src/pet/art.mjs');
+const draw = await import('../src/pet/draw.mjs');
+const pal = await import('../src/pet/palette.mjs');
+const { fishFrame } = await import('../src/pet/fish.mjs');
+
+const S = Number(q.get('scale') || 2);
+const mode = q.get('mode') || 'fish';
+const bgName = q.get('bg') || 'dark';
+const BG = { light: '#e8eaee', dark: '#22262e' }[bgName] || '#22262e';
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+if (mode === 'fish') {
+  const f = fishFrame();
+  const pad = 5 * S;
+  c.width = f.w * S + pad * 2;
+  c.height = f.h * S + pad * 2;
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, c.width, c.height);
+  draw.drawFish(ctx, c.width / 2, c.height / 2, S, false, 0);
+} else {
+  const frame = art.renderPose(art.poseCatch(1));
+  c.width = Math.round(art.SPRITE_W * S + 24 * S);
+  c.height = Math.round((art.SPRITE_H + 2) * S);
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, c.width, c.height);
+  const ax = c.width * 0.42;
+  const ay = c.height - 3 * S;
+  draw.drawShadow(ctx, ax, ay, S, 19);
+  draw.drawFish(ctx, ax + 17 * S, ay - 13 * S, S, true, 0);
+  draw.drawSprite(ctx, frame, pal.LOOKS.ginger, ax, ay, S, false);
+}
+window.__size = [c.width, c.height];
+window.__ready = true;
+</script></body></html>

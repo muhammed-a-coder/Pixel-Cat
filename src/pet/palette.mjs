@@ -13,6 +13,7 @@ export const SLOT = {
   NOSE: 8,
   INNER: 9,
   STRIPE: 10,
+  GLINT: 11,
 };
 
 export const SLOT_NAME = {
@@ -26,6 +27,7 @@ export const SLOT_NAME = {
   8: 'nose',
   9: 'inner',
   10: 'stripe',
+  11: 'glint',
 };
 
 export const LOOKS = {
@@ -42,6 +44,7 @@ export const LOOKS = {
     nose: '#d9736f',
     inner: '#f2b8a6',
     stripe: '#a85a1c',
+    glint: '#fff8ea',
   },
   tuxedo: {
     id: 'tuxedo',
@@ -56,6 +59,7 @@ export const LOOKS = {
     nose: '#c98f95',
     inner: '#d8a3aa',
     stripe: '#171b23',
+    glint: '#ffffff',
   },
   calico: {
     id: 'calico',
@@ -70,6 +74,7 @@ export const LOOKS = {
     nose: '#e19a9a',
     inner: '#f0bdb0',
     stripe: '#c99a5f',
+    glint: '#ffffff',
   },
   shadow: {
     id: 'shadow',
@@ -84,6 +89,7 @@ export const LOOKS = {
     nose: '#a8667a',
     inner: '#8f6a86',
     stripe: '#282142',
+    glint: '#ffe6ef',
   },
   snow: {
     id: 'snow',
@@ -98,6 +104,7 @@ export const LOOKS = {
     nose: '#e79aa2',
     inner: '#f4c2c8',
     stripe: '#cdd6e3',
+    glint: '#ffffff',
   },
 };
 
@@ -108,15 +115,19 @@ export function getLook(id) {
 }
 
 // Same slot names as a look, so one painter serves both sprites.
+// The fish is deliberately a cold saturated blue: it has to separate from the
+// cat's ginger and stay readable on a light desktop (the near-black outline) and
+// on a dark one (the bright back).
 export const FISH_PALETTE = {
-  out: '#12212e',
-  fur: '#6fc9e2',
-  dark: '#3d8fae',
-  light: '#cdeffb',
-  belly: '#57b6d4',
-  eye: '#0b1620',
-  pupil: '#0b1620',
-  nose: '#0b1620',
-  inner: '#3d8fae',
-  stripe: '#3d8fae',
+  out: '#0c1c27',
+  fur: '#3f9ec4',
+  dark: '#276b8c',
+  light: '#8fd6ee',
+  belly: '#276b8c',
+  eye: '#08131c',
+  pupil: '#08131c',
+  nose: '#08131c',
+  inner: '#276b8c',
+  stripe: '#276b8c',
+  glint: '#ffffff',
 };

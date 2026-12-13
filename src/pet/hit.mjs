@@ -6,7 +6,7 @@
 // transparent pixel is always a pass-through and the cat's own outline is always
 // clickable. No canvas readback is involved, which keeps it exact and cheap
 // enough to run on every mouse move.
-const FISH_RADIUS = 7;
+const FISH_RADIUS = 9;
 
 function itemHit(item, x, y) {
   const dx = x - item.x;
