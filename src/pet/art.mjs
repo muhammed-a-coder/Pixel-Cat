@@ -137,9 +137,9 @@ export function poseWalk(phase, { run = false, stride, lift, bobAmt } = {}) {
   const bob = bobAmt ?? (run ? 1.4 : 0.9);
   return {
     curl: false,
-    bodyDy: Math.round(Math.sin(4 * Math.PI * phase) * bob),
+    bodyDy: Math.round(Math.sin(2 * Math.PI * phase) * bob),
     headDx: 0,
-    headDy: Math.round(Math.sin(4 * Math.PI * phase + 0.7)),
+    headDy: Math.round(Math.sin(2 * Math.PI * phase + 0.7)),
     ears: run ? 'back' : 'up',
     eyes: run ? 'wide' : 'open',
     mouth: run ? 'open' : 'closed',

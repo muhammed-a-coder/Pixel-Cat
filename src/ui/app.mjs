@@ -49,7 +49,7 @@ function newPet() {
     height: artH,
     floorY: artH - 2,
     nowMs: Date.now(),
-    lookId: params.get('look') || 'ginger',
+    lookId: params.get('look') || 'tuxedo',
   });
 }
 

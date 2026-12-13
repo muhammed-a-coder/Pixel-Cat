@@ -9,8 +9,8 @@ import { poseStand, poseWalk, poseSleep, poseWake, poseCatch, poseNuzzle } from 
 
 export const DEFAULT_CONFIG = {
   // movement
-  walkSpeed: 13,          // art px / s
-  runSpeed: 52,
+  walkSpeed: 11,          // art px / s
+  runSpeed: 48,
   idleMin: 1.6,           // seconds spent standing before wandering again
   idleMax: 5.0,
   walkMin: 0.9,
@@ -30,13 +30,13 @@ export const DEFAULT_CONFIG = {
   catchRadius: 11,
   nuzzleGap: 15,
   interestTime: 16,       // seconds it keeps chasing a thrown fish
-  gravity: 780,
-  fishRestitution: 0.45,
-  fishFriction: 0.68,
+  gravity: 850,
+  fishRestitution: 0.30,
+  fishFriction: 0.58,
   fishMinBounce: 60,
   catchHoldTime: 2.2,
   respawnDelay: 1.4,
-  lookId: 'ginger',
+  lookId: 'tuxedo',
 };
 
 export function mulberry32(seed) {

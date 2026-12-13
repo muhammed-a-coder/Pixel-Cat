@@ -24,7 +24,7 @@ const LOOKS = [
 let win = null;
 let tray = null;
 let interactive = false;
-let currentLook = 'ginger';
+let currentLook = 'tuxedo';
 // Off by default: the pet belongs on the desktop, not on top of whatever you are
 // working in. The tray menu can put it back on top for anyone who wants that.
 let alwaysOnTop = false;

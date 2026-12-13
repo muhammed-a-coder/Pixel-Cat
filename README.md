@@ -50,14 +50,14 @@ It is unsigned, so Windows shows a SmartScreen warning the first time: click **M
 
 - Electron (transparent frameless window, tray menu with the looks and an always-on-top toggle, and mouse ignoring for the click-through)
 - Plain JavaScript, HTML and canvas (no framework, no build step, no API keys, no accounts)
-- Node's built-in test runner (the 22 tests, no test framework)
+- Node's built-in test runner (the 24 tests, no test framework)
 - A headless Chrome script for the screenshots and the art sheet
 
 ---
 
 ## 📝 Notes
 
-- **Windows is untested.** It was built and run on Linux: the 22 tests pass with `npm test`, and the Electron shell boots under a virtual display and reports its work area, its window bounds and a live frame of its own window. The Windows-only parts (transparent window compositing, mouse forwarding, the tray icon, a real taskbar and a second monitor) have not run on real Windows yet.
+- **Windows is untested.** It was built and run on Linux: the 24 tests pass with `npm test`, and the Electron shell boots under a virtual display and reports its work area, its window bounds and a live frame of its own window. The Windows-only parts (transparent window compositing, mouse forwarding, the tray icon, a real taskbar and a second monitor) have not run on real Windows yet.
 - **Size.** `PET_SCALE=4 npm start` makes the cat bigger. The default is 2 and the ceiling is 12.
 - **Not on top of your apps.** The pet is a normal desktop window. True "under the icons, above the wallpaper" placement needs the window reparented into the Windows desktop (`WorkerW`), which this app does not do, so anything covering that part of the screen hides the cat. Use the tray's **Always on top** checkbox when you do want it floating.
 - **The art is data.** Each frame is an index map into palette slots, so a look is just a colour table. Another animal later means new frames, not new code.
