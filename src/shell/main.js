@@ -54,7 +54,10 @@ function createWindow() {
     fullscreenable: false,
     skipTaskbar: true,
     hasShadow: false,
-    focusable: false,
+    // The window stays activatable on purpose. A window Windows refuses to
+    // activate is a window it can be unreliable about delivering clicks to, and
+    // being clickable matters more than never taking focus. It is shown with
+    // showInactive(), so it still does not steal focus just by appearing.
     acceptFirstMouse: true,
     alwaysOnTop,
     show: false,
@@ -76,6 +79,21 @@ function createWindow() {
     query: { scale: String(currentScale) },
   });
   win.once('ready-to-show', () => win.showInactive());
+
+  win.webContents.on('did-start-loading', () => setInteractive(false));
+  win.webContents.on('console-message', (...args) => {
+    // Electron 36+ passes one event object, older versions pass positional args
+    const event = args[0];
+    const level = typeof event === 'object' && event !== null && 'level' in event ? event.level : args[1];
+    const message = typeof event === 'object' && event !== null && 'message' in event ? event.message : args[2];
+    if (level === 'error' || level === 3) console.log('[renderer error]', message);
+  });
+  win.webContents.on('render-process-gone', (_event, details) => {
+    console.log('[renderer gone]', JSON.stringify(details));
+  });
+  win.webContents.on('preload-error', (_event, preloadPath, error) => {
+    console.log('[preload error]', preloadPath, String(error));
+  });
 
   // The shell knows where the cursor is even when the window is ignoring the
   // mouse and Chromium has missed a move. Two numbers every 60 ms keep the
@@ -116,13 +134,30 @@ function setScale(next) {
   buildTray();   // rebuild so the tick matches the live scale
 }
 
+let interactiveAt = 0;
+
 function setInteractive(value) {
   const next = !!value;
-  if (next === interactive) return;
+  if (next === interactive) {
+    if (next) interactiveAt = Date.now();   // the renderer's heartbeat
+    return;
+  }
   interactive = next;
+  interactiveAt = Date.now();
   if (!win || win.isDestroyed()) return;
   win.setIgnoreMouseEvents(!next, { forward: true });
 }
+
+// Fail safe. The renderer re-confirms every 200 ms while the cursor is on the pet.
+// If that stops (a stall, a crash, a lost message) the window lets go of the mouse
+// rather than keeping the desktop captured.
+setInterval(() => {
+  if (!interactive) return;
+  if (Date.now() - interactiveAt <= 900) return;
+  interactive = false;
+  interactiveAt = 0;
+  if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(true, { forward: true });
+}, 250);
 
 function buildTray() {
   const iconPath = path.join(__dirname, '..', '..', 'assets', 'tray.png');
@@ -200,7 +235,21 @@ function runSelfTest() {
   }, 2500);
 }
 
-app.whenReady().then(() => {
+// One pet only. A second copy would stack another transparent window over the
+// work area, and the two would fight over who owns the mouse: one ignoring it
+// while the other captures it, which looks exactly like a dead desktop and a pet
+// that cannot be clicked.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    // The first copy is the pet. A second launch changes nothing.
+  });
+  start();
+}
+
+function start() {
+  app.whenReady().then(() => {
   createWindow();
   buildTray();
   if (SELFTEST) win.webContents.once('did-finish-load', runSelfTest);
@@ -209,9 +258,10 @@ app.whenReady().then(() => {
   screen.on('display-added', applyBounds);
   screen.on('display-removed', applyBounds);
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
   });
-});
 
-app.on('window-all-closed', () => app.quit());
+  app.on('window-all-closed', () => app.quit());
+}

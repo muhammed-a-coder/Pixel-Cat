@@ -10,6 +10,7 @@ import {
   grabFish, moveFish, throwFish, poseFor,
 } from '../pet/engine.mjs';
 import { buildScene } from '../pet/scene.mjs';
+import { createArming } from '../shell/arming.mjs';
 import { hitTest } from '../pet/hit.mjs';
 import { drawSprite, drawFish, drawShadow, drawZzz } from '../pet/draw.mjs';
 import { LOOKS, LOOK_IDS, getLook } from '../pet/palette.mjs';
@@ -194,34 +195,62 @@ function pointerVelocity() {
 
 // Where the cursor is, in window pixels. Two sources feed this: real pointer
 // events, and a position the shell polls from the OS. The poll matters because a
-// click-through window can miss a move event, and a missed move used to leave the
-// window non-interactive over the fish, so the next press went to the desktop.
+// click-through window can miss a move event.
+//
+// Whether the window takes the mouse is decided by createArming, which fails
+// safe: no fresh cursor position means click-through, and a drag only stays armed
+// while positions keep arriving. A transparent window that latches on makes the
+// desktop unusable, so every path out of this code prefers letting go.
+const arming = createArming();
 let cursor = null;
+let lastSentAt = -Infinity;
+let dragStartedAt = 0;
 
-function updateHover() {
-  if (dragging) { setInteractive(true); return; }
-  if (!lastScene || !cursor) return;
-  const ax = cursor.x / scale;
-  const ay = cursor.y / scale;
-  if (hitTest(lastScene, ax, ay)) { setInteractive(true); return; }
-  if (!lastInteractive) return;
-  // hysteresis: let go only once the cursor is clearly off the pet, so the window
-  // does not flap between interactive and click-through along the sprite edge
-  const near = hitTest(lastScene, ax + 3, ay) || hitTest(lastScene, ax - 3, ay) ||
-    hitTest(lastScene, ax, ay + 3) || hitTest(lastScene, ax, ay - 3);
-  if (!near) setInteractive(false);
+function noteCursor(x, y, now) {
+  cursor = { x, y };
+  arming.cursor(now);
+}
+
+function applyInteractive(want, now) {
+  if (!want) {
+    setInteractive(false);
+    return;
+  }
+  // Re-send while armed. The shell disarms a window that stops hearing from the
+  // renderer, so this doubles as a heartbeat against a stalled page.
+  if (lastInteractive !== true || now - lastSentAt > 200) {
+    lastSentAt = now;
+    setInteractive(true);
+  }
+}
+
+function updateHover(now = performance.now()) {
+  // self-heal: if the fish is no longer in our hand there is no drag to hold open
+  if (dragging && pet.fish.state !== 'held') {
+    dragging = false;
+    arming.setDragging(false, now);
+  }
+  if (dragging && now - dragStartedAt > 15000) {
+    // a release we never saw: end it rather than hold the desktop hostage
+    endDrag(true, 0, -120);
+  }
+  let hit = false;
+  if (lastScene && cursor) hit = hitTest(lastScene, cursor.x / scale, cursor.y / scale) !== null;
+  applyInteractive(arming.evaluate({ hit, now }), now);
 }
 
 function endDrag(throwIt, vx = 0, vy = -120) {
   if (!dragging) return;
   dragging = false;
+  arming.setDragging(false, performance.now());
   if (throwIt && pet.fish.state === 'held') throwFish(pet, vx, vy);
   pointerTrail = [];
 }
 
 window.addEventListener('pointermove', (ev) => {
+  sawPointerEvent = true;
   const p = toArt(ev);
-  cursor = { x: ev.clientX, y: ev.clientY };
+  noteCursor(ev.clientX, ev.clientY, performance.now());
   if (dragging) {
     moveFish(pet, p.x, p.y);
     rememberPointer(p);
@@ -231,34 +260,95 @@ window.addEventListener('pointermove', (ev) => {
   updateHover();
 });
 
-window.addEventListener('pointerdown', (ev) => {
+// Pointer events are the primary path, mouse events the fallback: on Windows a
+// click-through window forwards raw mouse messages, and if the browser does not
+// turn them into pointer events for any reason, the pet would never arm.
+let sawPointerEvent = false;
+
+function handlePress(ev) {
   const p = toArt(ev);
-  cursor = { x: ev.clientX, y: ev.clientY };
+  noteCursor(ev.clientX, ev.clientY, performance.now());
   // a press is rare: rebuild the scene so the hit test is exact, not a frame old
   const scene = buildScene(pet, { scale });
   lastScene = scene;
   const hit = hitTest(scene, p.x, p.y);
   if (hit === 'fish' && pet.fish.state !== 'caught') {
     dragging = true;
+    dragStartedAt = performance.now();
+    arming.setDragging(true, dragStartedAt);
     pointerTrail = [];
     rememberPointer(p);
     grabFish(pet);
     setInteractive(true);
+    // keep receiving moves and the release even if the cursor slips off the window
+    if (ev.pointerId !== undefined) {
+      try { ev.target.setPointerCapture(ev.pointerId); } catch { /* not fatal */ }
+    }
     return;
   }
   if (hit === 'cat') {
     interact(pet, ev.button === 2 ? 'poke' : 'pet');
   }
-});
+}
 
-window.addEventListener('pointerup', () => {
+function handleRelease() {
   if (!dragging) return;
   const { vx, vy } = pointerVelocity();
   endDrag(true, vx, vy);
+}
+
+window.addEventListener('pointerdown', (ev) => {
+  sawPointerEvent = true;
+  handlePress(ev);
 });
 
+window.addEventListener('pointerup', () => handleRelease());
+
+window.addEventListener('mousemove', (ev) => {
+  noteCursor(ev.clientX, ev.clientY, performance.now());
+  if (!sawPointerEvent) updateHover();
+});
+window.addEventListener('mousedown', (ev) => { if (!sawPointerEvent) handlePress(ev); });
+window.addEventListener('mouseup', () => { if (!sawPointerEvent) handleRelease(); });
+
 window.addEventListener('pointercancel', () => endDrag(true, 0, -120));
+window.addEventListener('lostpointercapture', () => endDrag(true, 0, -120));
 window.addEventListener('blur', () => endDrag(true, 0, -120));
+document.addEventListener('mouseleave', () => endDrag(true, 0, -120));
+document.addEventListener('visibilitychange', () => { if (document.hidden) endDrag(true, 0, -120); });
+
+// The shell pushes the OS cursor position, changes the look from the tray, and
+// tells us when the work area changed. This block was dropped by a bad edit once
+// already; there is a test that it is present.
+if (shell && shell.onCursor) {
+  shell.onCursor((pos) => {
+    noteCursor(pos.x, pos.y, performance.now());
+    updateHover();
+  });
+}
+if (shell && shell.onLook) shell.onLook((id) => { if (LOOKS[id]) setLook(pet, id); });
+if (shell && shell.onBounds) {
+  shell.onBounds(() => {
+    measure();
+    pet.width = artW;
+    pet.height = artH;
+    pet.floorY = artH - 2;
+    pet.x = Math.min(pet.x, artW - 16);
+    pet.targetX = Math.min(pet.targetX, artW - 16);
+    pet.fish.x = Math.min(pet.fish.x, artW - 8);
+    pet.fish.y = Math.min(pet.fish.y, pet.floorY - 4);
+    render();
+  });
+}
+window.addEventListener('resize', () => {
+  if (shell) return;
+  measure();
+  pet.width = artW;
+  pet.height = artH;
+  pet.floorY = artH - 2;
+  pet.x = Math.min(pet.x, artW - 16);
+  render();
+});
 
 window.addEventListener('keydown', (ev) => {
   const idx = Number(ev.key) - 1;
@@ -390,6 +480,7 @@ if (stageName === 'looks') {
       if (sceneSig(scene, pet) !== paintedSig) paint(scene, pet);
       else lastScene = scene;
     }
+    if (!shell) arming.cursor(now);
     updateHover();
     requestAnimationFrame(loop);
   };
