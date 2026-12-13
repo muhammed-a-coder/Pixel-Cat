@@ -4,6 +4,8 @@
 
 Every pixel is drawn in code, and the window is invisible to your mouse except on the cat and the fish.
 
+**Not building it yourself? [Download the latest .exe](https://github.com/muhammed-a-coder/Pixel-Cat/releases/latest).**
+
 ---
 
 ## ⚡ Quick Start
