@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:#2b303a}canvas{display:block}
+</style></head><body><canvas id="c"></canvas>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const art = await import('../src/pet/art.mjs');
+const draw = await import('../src/pet/draw.mjs');
+const pal = await import('../src/pet/palette.mjs');
+const POSES = {
+  stand: () => art.poseStand(),
+  walk0: () => art.poseWalk(0),
+  walk25: () => art.poseWalk(0.25),
+  walk50: () => art.poseWalk(0.5),
+  walk75: () => art.poseWalk(0.75),
+  run25: () => art.poseWalk(0.25, { run: true }),
+  run60: () => art.poseWalk(0.6, { run: true }),
+  sleepA: () => art.poseSleep(0),
+  sleepB: () => art.poseSleep(1),
+  wakeA: () => art.poseWake(0),
+  wakeB: () => art.poseWake(1),
+  catchA: () => art.poseCatch(1),
+  catchB: () => art.poseCatch(0),
+  nuzzle: () => art.poseNuzzle(0.3),
+};
+const S = Number(q.get('scale') || 12);
+const look = pal.LOOKS[q.get('look') || 'ginger'];
+const pose = (POSES[q.get('pose')] || POSES.stand)();
+const c = document.getElementById('c');
+c.width = art.SPRITE_W * S + 40;
+c.height = art.SPRITE_H * S + 44;
+const ctx = c.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+ctx.fillStyle = '#2b303a'; ctx.fillRect(0, 0, c.width, c.height);
+const ax = c.width / 2, ay = c.height - 8 - (art.SPRITE_H - art.ANCHOR.y) * S;
+draw.drawShadow(ctx, ax, ay, S, 20);
+draw.drawSprite(ctx, art.renderPose(pose), look, ax, ay, S, q.get('flip') === '1');
+window.__size = [c.width, c.height];
+window.__ready = true;
+</script></body></html>

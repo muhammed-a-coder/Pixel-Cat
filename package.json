@@ -1,0 +1,24 @@
+{
+  "name": "pixel-cat",
+  "version": "1.0.0",
+  "description": "A pixel cat that lives on your Windows desktop: it walks, chases a fish you can drag and throw, sleeps at night, naps in the day, and wakes up if you annoy it.",
+  "main": "src/shell/main.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/engine.test.mjs test/hit.test.mjs test/workarea.test.mjs",
+    "shots": "node scripts/shoot.mjs",
+    "icon": "node scripts/make-icon.mjs"
+  },
+  "keywords": [
+    "desktop-pet",
+    "electron",
+    "pixel-art",
+    "canvas"
+  ],
+  "author": "Muhammed Azzouz Ali",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.0.0"
+  }
+}

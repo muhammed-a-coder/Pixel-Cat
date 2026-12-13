@@ -1,0 +1,69 @@
+# 🐈 Pixel Cat
+
+**A pixel cat that lives on your Windows desktop.** It walks along the bottom of your screen, chases a fish you can throw, sleeps at night, naps in the day, and gets annoyed if you poke it.
+
+Every pixel is drawn in code, and the window is invisible to your mouse except on the cat and the fish.
+
+---
+
+## ⚡ Quick Start
+
+Requires **Node.js 18+**.
+
+```bash
+git clone https://github.com/muhammed-a-coder/Pixel-Cat.git
+cd Pixel-Cat
+npm install
+npm start
+```
+
+The cat appears on the bottom edge of your screen, above the taskbar.
+
+**Keys:** `1`-`5` switch the look. Left click pets it, right click pokes it. Drag the fish to hold it, let go to throw it. The tray icon has the looks and Quit.
+
+To build a portable Windows .exe:
+
+```bash
+npm install --save-dev electron-builder
+npx electron-builder --win portable
+```
+
+The file lands in `dist/`.
+
+---
+
+## 🧭 What It Does
+
+1. **Stands on the desktop.** The window is the display's work area, the rectangle Windows leaves after the taskbar wherever you docked it, and the cat stands on the bottom edge of it. It stays above other windows, never takes focus and stays out of the taskbar.
+2. **Lets the mouse through.** Every transparent pixel is click-through, so the window is there without being in the way. The cursor only lands on the cat's body and on the fish: the renderer hit-tests the exact pixels it just painted and turns the window interactive only while the cursor is on them.
+3. **Walks.** When nothing is happening it idles, then wanders left or right along the bottom with a four-frame walk cycle, a body bob and a swaying tail.
+4. **Chases the fish.** Drag the fish and hold it: the cat runs at it and paws at it, but never eats it out of your hand. Throw the fish and the cat runs to where it is going to land, then catches it. A new fish appears a moment later so the toy is never lost.
+5. **Sleeps at night.** From 22:00 to 07:00 it is curled up asleep, with little Zs drifting up.
+6. **Naps in the day.** Every two to seven minutes it takes a nap of about ten minutes, then gets up by itself.
+7. **Gets annoyed.** Pet it or poke it while it sleeps and each one counts. Five and it wakes up. Leave it alone for six seconds and it settles back down.
+8. **Comes in five looks.** Ginger Tabby, Tuxedo, Cream Calico, Shadow and Snow, from the tray menu or the number keys.
+
+---
+
+## 🛠️ Built With
+
+- Electron (transparent always-on-top window, tray menu, and mouse ignoring for the click-through)
+- Plain JavaScript, HTML and canvas (no framework, no build step, no API keys, no accounts)
+- Node's built-in test runner (the 22 tests, no test framework)
+- A headless Chrome script for the screenshots and the art sheet
+
+---
+
+## 📝 Notes
+
+- **Windows is untested.** It was built and run on Linux: the 22 tests pass with `npm test`, and the Electron shell boots under a virtual display and reports its work area, its window bounds and a live frame of its own window. The Windows-only parts (transparent window compositing, mouse forwarding, the tray icon, a real taskbar and a second monitor) have not run on real Windows yet.
+- **Size.** `PET_SCALE=6 npm start` makes the cat bigger. The default is 4 and the ceiling is 12.
+- **The art is data.** Each frame is an index map into palette slots, so a look is just a colour table. Another animal later means new frames, not new code.
+
+---
+
+## 📄 License
+
+MIT License with Attribution. Reuse is fine, but you must give visible credit to [muhammed-a-coder](https://github.com/muhammed-a-coder). See [LICENSE](LICENSE).
+
+**Author:** [Muhammed Azzouz Ali](https://github.com/muhammed-a-coder)

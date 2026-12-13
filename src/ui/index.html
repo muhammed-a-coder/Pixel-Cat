@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Cat</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    /* no text selection, no drag ghost, no context menu: this is a pet, not a page */
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+  }
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    pointer-events: none;
+  }
+  /* Only used when the page is opened directly in a browser to look at it. */
+  body.demo {
+    background: linear-gradient(#1b2130, #2a3244 70%, #333c50);
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script>
+  window.__pageErrors = [];
+  window.addEventListener('error', (e) => window.__pageErrors.push(String(e.message)));
+  window.addEventListener('unhandledrejection', (e) => window.__pageErrors.push(String(e.reason && e.reason.stack || e.reason)));
+</script>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:#20242c}canvas{display:block}
+</style></head><body><canvas id="c"></canvas>
+<script type="module">
+window.__sheetErrors = [];
+window.addEventListener('error', e => window.__sheetErrors.push(String(e.message)));
+try {
+  const art = await import('../src/pet/art.mjs');
+  const draw = await import('../src/pet/draw.mjs');
+  const pal = await import('../src/pet/palette.mjs');
+  const { renderPose, poseStand, poseWalk, poseSleep, poseWake, poseCatch, poseNuzzle } = art;
+  const S = 8, cols = 5;
+  const cells = [
+    ['stand', poseStand()], ['walk .0', poseWalk(0)], ['walk .25', poseWalk(0.25)],
+    ['walk .5', poseWalk(0.5)], ['walk .75', poseWalk(0.75)],
+    ['run .25', poseWalk(0.25, { run: true })], ['run .6', poseWalk(0.6, { run: true })],
+    ['sleep A', poseSleep(0)], ['sleep B', poseSleep(1)], ['wake A', poseWake(0)],
+    ['wake B', poseWake(1)], ['catch A', poseCatch(1)], ['catch B', poseCatch(0)],
+    ['nuzzle', poseNuzzle(0.3)], ['stand (flip)', poseStand()],
+  ];
+  const looks = pal.LOOK_IDS;
+  const cw = art.SPRITE_W * S + 12, ch = art.SPRITE_H * S + 10;
+  const rows = Math.ceil(cells.length / cols) + 1;
+  const c = document.getElementById('c');
+  c.width = cw * cols; c.height = ch * rows;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#20242c'; ctx.fillRect(0, 0, c.width, c.height);
+  const paint = (cell, i, look, flip) => {
+    const cx = (i % cols) * cw, cy = Math.floor(i / cols) * ch;
+    const ax = cx + cw / 2, ay = cy + ch - 6;
+    draw.drawShadow(ctx, ax, ay, S, 20);
+    draw.drawSprite(ctx, renderPose(cell[1]), look, ax, ay, S, flip);
+    ctx.fillStyle = '#8a93a5'; ctx.font = '11px monospace';
+    ctx.fillText(cell[0], cx + 4, cy + 12);
+  };
+  cells.forEach((cell, i) => paint(cell, i, pal.LOOKS.ginger, i === cells.length - 1));
+  looks.forEach((id, i) => {
+    const idx = Math.floor(cells.length / cols) * cols + i;
+    paint(['look: ' + id, poseStand()], idx, pal.LOOKS[id], false);
+  });
+  window.__sheetReport = { size: [c.width, c.height] };
+  window.__sheetReady = true;
+} catch (e) {
+  window.__sheetErrors.push(String(e && e.stack || e));
+  window.__sheetReady = true;
+}
+</script></body></html>
