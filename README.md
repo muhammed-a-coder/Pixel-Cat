@@ -34,7 +34,7 @@ The file lands in `dist/`.
 
 ## 🧭 What It Does
 
-1. **Stands on the desktop.** The window is the display's work area, the rectangle Windows leaves after the taskbar wherever you docked it, and the cat stands on the bottom edge of it. It stays above other windows, never takes focus and stays out of the taskbar.
+1. **Stands on the desktop.** The window is the display's work area, the rectangle Windows leaves after the taskbar wherever you docked it, and the cat stands on the bottom edge of it. It never takes focus and stays out of the taskbar. By default it is a normal window, not a top-most one: open another window over that part of the screen and the cat is hidden behind it, and you cannot click it through that window. That is on purpose. If you want it floating above everything, tick **Always on top** in the tray menu.
 2. **Lets the mouse through.** Every transparent pixel is click-through, so the window is there without being in the way. The cursor only lands on the cat's body and on the fish: the renderer hit-tests the exact pixels it just painted and turns the window interactive only while the cursor is on them.
 3. **Walks.** When nothing is happening it idles, then wanders left or right along the bottom with a four-frame walk cycle, a body bob and a swaying tail.
 4. **Chases the fish.** Drag the fish and hold it: the cat runs at it and paws at it, but never eats it out of your hand. Throw the fish and the cat runs to where it is going to land, then catches it. A new fish appears a moment later so the toy is never lost.
@@ -47,7 +47,7 @@ The file lands in `dist/`.
 
 ## 🛠️ Built With
 
-- Electron (transparent always-on-top window, tray menu, and mouse ignoring for the click-through)
+- Electron (transparent frameless window, tray menu with the looks and an always-on-top toggle, and mouse ignoring for the click-through)
 - Plain JavaScript, HTML and canvas (no framework, no build step, no API keys, no accounts)
 - Node's built-in test runner (the 22 tests, no test framework)
 - A headless Chrome script for the screenshots and the art sheet
@@ -57,7 +57,8 @@ The file lands in `dist/`.
 ## 📝 Notes
 
 - **Windows is untested.** It was built and run on Linux: the 22 tests pass with `npm test`, and the Electron shell boots under a virtual display and reports its work area, its window bounds and a live frame of its own window. The Windows-only parts (transparent window compositing, mouse forwarding, the tray icon, a real taskbar and a second monitor) have not run on real Windows yet.
-- **Size.** `PET_SCALE=6 npm start` makes the cat bigger. The default is 4 and the ceiling is 12.
+- **Size.** `PET_SCALE=4 npm start` makes the cat bigger. The default is 2 and the ceiling is 12.
+- **Not on top of your apps.** The pet is a normal desktop window. True "under the icons, above the wallpaper" placement needs the window reparented into the Windows desktop (`WorkerW`), which this app does not do, so anything covering that part of the screen hides the cat. Use the tray's **Always on top** checkbox when you do want it floating.
 - **The art is data.** Each frame is an index map into palette slots, so a look is just a colour table. Another animal later means new frames, not new code.
 
 ---

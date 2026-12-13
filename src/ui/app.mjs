@@ -15,7 +15,7 @@ import { drawSprite, drawFish, drawShadow, drawZzz } from '../pet/draw.mjs';
 import { LOOKS, LOOK_IDS, getLook } from '../pet/palette.mjs';
 
 const params = new URLSearchParams(location.search);
-const scale = Math.max(1, Math.floor(Number(params.get('scale')) || 4));
+const scale = Math.max(1, Math.floor(Number(params.get('scale')) || 2));
 const stageName = params.get('stage');
 const withBackdrop = params.get('backdrop') === '1';
 const shell = window.petShell || null;

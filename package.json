@@ -6,7 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/engine.test.mjs test/hit.test.mjs test/workarea.test.mjs",
+    "test": "node --test test/*.test.mjs",
     "shots": "node scripts/shoot.mjs",
     "icon": "node scripts/make-icon.mjs"
   },

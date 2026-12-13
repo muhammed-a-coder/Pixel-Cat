@@ -12,7 +12,7 @@ const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage } = require
 const path = require('node:path');
 const { computeWindowBounds } = require('./workarea');
 
-const SCALE = Math.min(12, Math.max(1, Number(process.env.PET_SCALE) || 4));
+const SCALE = Math.min(12, Math.max(1, Number(process.env.PET_SCALE) || 2));
 const LOOKS = [
   ['ginger', 'Ginger Tabby'],
   ['tuxedo', 'Tuxedo'],
@@ -25,6 +25,9 @@ let win = null;
 let tray = null;
 let interactive = false;
 let currentLook = 'ginger';
+// Off by default: the pet belongs on the desktop, not on top of whatever you are
+// working in. The tray menu can put it back on top for anyone who wants that.
+let alwaysOnTop = false;
 
 function applyBounds() {
   if (!win || win.isDestroyed()) return;
@@ -49,7 +52,7 @@ function createWindow() {
     hasShadow: false,
     focusable: false,
     acceptFirstMouse: true,
-    alwaysOnTop: true,
+    alwaysOnTop,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -59,9 +62,8 @@ function createWindow() {
     },
   });
 
-  // above normal windows, including most full-screen apps
-  win.setAlwaysOnTop(true, 'screen-saver');
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  win.setAlwaysOnTop(alwaysOnTop, 'screen-saver');
+  win.setVisibleOnAllWorkspaces(true);
   win.setMenuBarVisibility(false);
   // click-through until the renderer says the cursor is on the pet
   win.setIgnoreMouseEvents(true, { forward: true });
@@ -72,6 +74,17 @@ function createWindow() {
   win.once('ready-to-show', () => win.showInactive());
 
   win.on('closed', () => { win = null; });
+}
+
+// A normal window sits behind whatever else is on screen: another window covering
+// that part of the desktop hides the cat, and it cannot be clicked through the
+// window on top of it. That is the intended behaviour. Being genuinely *under*
+// the desktop icons needs reparenting into the Windows desktop (WorkerW), which
+// this app does not do; the toggle here is the honest version of "on top".
+function setOnTop(value) {
+  alwaysOnTop = !!value;
+  if (!win || win.isDestroyed()) return;
+  win.setAlwaysOnTop(alwaysOnTop, 'screen-saver');
 }
 
 function setInteractive(value) {
@@ -100,6 +113,12 @@ function buildTray() {
           if (win && !win.isDestroyed()) win.webContents.send('pet:set-look', id);
         },
       })),
+    },
+    {
+      label: 'Always on top',
+      type: 'checkbox',
+      checked: alwaysOnTop,
+      click: (item) => setOnTop(item.checked),
     },
     { type: 'separator' },
     {
