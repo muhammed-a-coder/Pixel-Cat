@@ -1,6 +1,6 @@
 {
   "name": "pixel-cat",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A pixel cat that lives on your Windows desktop: it walks, chases a fish you can drag and throw, sleeps at night, naps in the day, and wakes up if you annoy it.",
   "main": "src/shell/main.js",
   "type": "commonjs",
