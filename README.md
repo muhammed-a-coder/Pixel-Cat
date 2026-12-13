@@ -21,14 +21,15 @@ The cat appears on the bottom edge of your screen, above the taskbar.
 
 **Keys:** `1`-`5` switch the look. Left click pets it, right click pokes it. Drag the fish to hold it, let go to throw it. The tray icon has the looks and Quit.
 
-To build a portable Windows .exe:
+**Build the .exe.** After `npm install`, one command:
 
 ```bash
-npm install --save-dev electron-builder
-npx electron-builder --win portable
+npm run dist
 ```
 
-The file lands in `dist/`.
+The exe lands in `dist/` as `Pixel-Cat-1.0.0.exe`. Double click it and the cat is on your screen, no terminal needed.
+
+It is unsigned, so Windows shows a SmartScreen warning the first time: click **More info**, then **Run anyway**.
 
 ---
 

@@ -6,6 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "electron .",
+    "dist": "electron-builder --win portable",
     "test": "node --test test/*.test.mjs",
     "shots": "node scripts/shoot.mjs",
     "icon": "node scripts/make-icon.mjs"
@@ -19,6 +20,22 @@
   "author": "Muhammed Azzouz Ali",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^45.0.0"
+    "electron": "^45.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.muhammed.pixelcat",
+    "productName": "Pixel Cat",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "Pixel-Cat-${version}.exe"
+    }
   }
 }
