@@ -66,24 +66,102 @@ function paintBackdrop() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 }
 
+// --------------------------------------------------------------- painting ---
+// Painting is the expensive part: the window is transparent, so every repaint
+// costs a full composite of a desktop-sized surface. Two things keep that down:
+// only the box that actually changed is cleared and redrawn, and a frame that
+// would look identical to the last one is not painted at all.
+function boxOf(item) {
+  const f = item.frame;
+  const pad = 4;
+  if (item.rot) {
+    const r = Math.max(f.w, f.h) * 0.8 + pad;
+    return { x: (item.x - r) * scale, y: (item.y - r) * scale, w: r * 2 * scale, h: r * 2 * scale };
+  }
+  return {
+    x: (item.x - f.anchor.x - pad) * scale,
+    y: (item.y - f.anchor.y - pad) * scale,
+    w: (f.w + pad * 2) * scale,
+    h: (f.h + pad * 2) * scale,
+  };
+}
+
+function drawItem(item) {
+  if (item.kind === 'fish') {
+    drawFish(ctx, item.x * scale, item.y * scale, scale, item.flip, item.rot);
+    return;
+  }
+  drawShadow(ctx, item.x * scale, item.y * scale, scale, 19);
+  drawSprite(ctx, item.frame, getLook(item.lookId), item.x * scale, item.y * scale, scale, item.flip);
+}
+
+// What a paint would look like, cheaply: sprite identity plus rounded position.
+// Frames are cached per pose, so the same pose is literally the same object.
+function sceneSig(scene, target) {
+  let sig = target.asleep ? `z${Math.round(target.t * 2)}|` : '';
+  for (const it of scene.items) {
+    sig += it.kind === 'cat'
+      ? `c${it.frame.id}|${Math.round(it.x)}|${Math.round(it.y)}|${it.flip ? 1 : 0}|${it.lookId};`
+      : `f${Math.round(it.x)}|${Math.round(it.y)}|${it.flip ? 1 : 0}|${Math.round(it.rot * 100)};`;
+  }
+  return sig;
+}
+
+let paintedBoxes = [];
+let paintedSig = null;
+let lastScene = null;
+
+function paint(scene, target) {
+  const boxes = scene.items.map(boxOf);
+  if (target.asleep) {
+    boxes.push({ x: (target.x - 3) * scale, y: (target.floorY - 26) * scale, w: 26 * scale, h: 26 * scale });
+  }
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const b of boxes.concat(paintedBoxes)) {
+    if (b.x < x0) x0 = b.x;
+    if (b.y < y0) y0 = b.y;
+    if (b.x + b.w > x1) x1 = b.x + b.w;
+    if (b.y + b.h > y1) y1 = b.y + b.h;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const full = withBackdrop || !Number.isFinite(x0);
+  if (full) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (withBackdrop) paintBackdrop();
+  } else {
+    x0 = Math.max(0, Math.floor(x0));
+    y0 = Math.max(0, Math.floor(y0));
+    x1 = Math.min(canvas.width, Math.ceil(x1));
+    y1 = Math.min(canvas.height, Math.ceil(y1));
+    ctx.clearRect(x0, y0, x1 - x0, y1 - y0);
+  }
+  for (const it of scene.items) {
+    if (!full) {
+      const b = boxOf(it);
+      if (b.x + b.w < x0 || b.x > x1 || b.y + b.h < y0 || b.y > y1) continue;
+    }
+    drawItem(it);
+  }
+  if (target.asleep) drawZzz(ctx, target.x, target.floorY, scale, target.t);
+  paintedBoxes = boxes;
+  paintedSig = sceneSig(scene, target);
+  lastScene = scene;
+}
+
+// Full repaint. Used by the frozen screenshot states and by a resize.
 function render(target = pet) {
+  const scene = buildScene(target, { scale });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (withBackdrop) paintBackdrop();
-
-  const scene = buildScene(target, { scale });
-  for (const item of scene.items) {
-    if (item.kind === 'fish') {
-      drawFish(ctx, item.x * scale, item.y * scale, scale, item.flip, item.rot);
-    } else {
-      const look = getLook(item.lookId);
-      drawShadow(ctx, item.x * scale, item.y * scale, scale, 19);
-      drawSprite(ctx, item.frame, look, item.x * scale, item.y * scale, scale, item.flip);
-    }
-  }
-  if (target.asleep) {
-    drawZzz(ctx, target.x, target.floorY, scale, target.t);
-  }
+  for (const item of scene.items) drawItem(item);
+  if (target.asleep) drawZzz(ctx, target.x, target.floorY, scale, target.t);
+  paintedBoxes = scene.items.map(boxOf);
+  paintedSig = sceneSig(scene, target);
+  lastScene = scene;
   return scene;
 }
 
@@ -114,22 +192,51 @@ function pointerVelocity() {
   return { vx: (b.x - a.x) / dt, vy: (b.y - a.y) / dt };
 }
 
+// Where the cursor is, in window pixels. Two sources feed this: real pointer
+// events, and a position the shell polls from the OS. The poll matters because a
+// click-through window can miss a move event, and a missed move used to leave the
+// window non-interactive over the fish, so the next press went to the desktop.
+let cursor = null;
+
+function updateHover() {
+  if (dragging) { setInteractive(true); return; }
+  if (!lastScene || !cursor) return;
+  const ax = cursor.x / scale;
+  const ay = cursor.y / scale;
+  if (hitTest(lastScene, ax, ay)) { setInteractive(true); return; }
+  if (!lastInteractive) return;
+  // hysteresis: let go only once the cursor is clearly off the pet, so the window
+  // does not flap between interactive and click-through along the sprite edge
+  const near = hitTest(lastScene, ax + 3, ay) || hitTest(lastScene, ax - 3, ay) ||
+    hitTest(lastScene, ax, ay + 3) || hitTest(lastScene, ax, ay - 3);
+  if (!near) setInteractive(false);
+}
+
+function endDrag(throwIt, vx = 0, vy = -120) {
+  if (!dragging) return;
+  dragging = false;
+  if (throwIt && pet.fish.state === 'held') throwFish(pet, vx, vy);
+  pointerTrail = [];
+}
+
 window.addEventListener('pointermove', (ev) => {
   const p = toArt(ev);
+  cursor = { x: ev.clientX, y: ev.clientY };
   if (dragging) {
     moveFish(pet, p.x, p.y);
     rememberPointer(p);
     setInteractive(true);
     return;
   }
-  const scene = buildScene(pet, { scale });
-  const hit = hitTest(scene, p.x, p.y);
-  setInteractive(hit !== null);
+  updateHover();
 });
 
 window.addEventListener('pointerdown', (ev) => {
   const p = toArt(ev);
+  cursor = { x: ev.clientX, y: ev.clientY };
+  // a press is rare: rebuild the scene so the hit test is exact, not a frame old
   const scene = buildScene(pet, { scale });
+  lastScene = scene;
   const hit = hitTest(scene, p.x, p.y);
   if (hit === 'fish' && pet.fish.state !== 'caught') {
     dragging = true;
@@ -146,45 +253,12 @@ window.addEventListener('pointerdown', (ev) => {
 
 window.addEventListener('pointerup', () => {
   if (!dragging) return;
-  dragging = false;
   const { vx, vy } = pointerVelocity();
-  throwFish(pet, vx, vy);
-  pointerTrail = [];
+  endDrag(true, vx, vy);
 });
 
-window.addEventListener('pointercancel', () => {
-  if (!dragging) return;
-  dragging = false;
-  throwFish(pet, 0, -120);
-});
-
-window.addEventListener('contextmenu', (ev) => ev.preventDefault());
-
-// The shell can change the look from the tray menu and tells us when the work
-// area changed (resolution change, taskbar moved, monitor unplugged).
-if (shell && shell.onLook) shell.onLook((id) => { if (LOOKS[id]) setLook(pet, id); });
-if (shell && shell.onBounds) {
-  shell.onBounds(() => {
-    measure();
-    pet.width = artW;
-    pet.height = artH;
-    pet.floorY = artH - 2;
-    pet.x = Math.min(pet.x, artW - 16);
-    pet.targetX = Math.min(pet.targetX, artW - 16);
-    pet.fish.x = Math.min(pet.fish.x, artW - 8);
-    pet.fish.y = Math.min(pet.fish.y, pet.floorY - 4);
-    render();
-  });
-}
-window.addEventListener('resize', () => {
-  if (shell) return;
-  measure();
-  pet.width = artW;
-  pet.height = artH;
-  pet.floorY = artH - 2;
-  pet.x = Math.min(pet.x, artW - 16);
-  render();
-});
+window.addEventListener('pointercancel', () => endDrag(true, 0, -120));
+window.addEventListener('blur', () => endDrag(true, 0, -120));
 
 window.addEventListener('keydown', (ev) => {
   const idx = Number(ev.key) - 1;
@@ -303,11 +377,20 @@ if (stageName === 'looks') {
 } else {
   pet = newPet();
   let last = performance.now();
+  let lastSceneAt = 0;
   const loop = (now) => {
     const dt = Math.min(120, now - last);
     last = now;
     update(pet, dt);
-    render();
+    // The scene is rebuilt and painted at about 30 Hz; the state machine still
+    // ticks every frame. Painting faster than that buys nothing for pixel art.
+    if (now - lastSceneAt >= 32) {
+      lastSceneAt = now;
+      const scene = buildScene(pet, { scale });
+      if (sceneSig(scene, pet) !== paintedSig) paint(scene, pet);
+      else lastScene = scene;
+    }
+    updateHover();
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

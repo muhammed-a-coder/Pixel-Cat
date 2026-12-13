@@ -425,12 +425,32 @@ function drawStripes(px, p, dy) {
 
 // --------------------------------------------------------------- render ----
 
+// Frames are cached, but the cache is bounded: an unbounded one grows by a
+// kilobyte every time the tail moves, which is a slow memory leak and eventually
+// a stutter every time the collector runs.
+const CACHE_LIMIT = 512;
 const cache = new Map();
+let lastKey = null;
+let lastFrame = null;
+let nextUid = 1;
+
+// A cheap signature of the pose. JSON.stringify of the whole object ran on every
+// frame of the animation loop and showed up in the profile.
+function poseKey(p) {
+  const f = p.feet;
+  const feet = f
+    ? `${f.frontNear[0].toFixed(1)},${f.frontNear[1].toFixed(1)},${f.frontFar[0].toFixed(1)},${f.frontFar[1].toFixed(1)},` +
+      `${f.backNear[0].toFixed(1)},${f.backNear[1].toFixed(1)},${f.backFar[0].toFixed(1)},${f.backFar[1].toFixed(1)}`
+    : 'curl';
+  return `${p.curl ? 1 : 0}|${p.bodyDy}|${p.headDx}|${p.headDy}|${p.ears}|${p.eyes}|${p.mouth}|` +
+    `${p.tailPhase}|${p.tailRaise}|${p.tailWag}|${feet}`;
+}
 
 export function renderPose(p) {
-  const key = JSON.stringify(p);
+  const key = poseKey(p);
+  if (key === lastKey) return lastFrame;
   const hit = cache.get(key);
-  if (hit) return hit;
+  if (hit) { lastKey = key; lastFrame = hit; return hit; }
 
   const { g, dy, hx, hy, hcx, hcy } = p.curl ? composeCurl(p) : composeStand(p);
   const n = SPRITE_W * SPRITE_H;
@@ -466,7 +486,10 @@ export function renderPose(p) {
   drawFace(px, p, hcx, hcy, !!p.curl);
   drawStripes(px, p, dy);
 
-  const frame = { w: SPRITE_W, h: SPRITE_H, px, anchor: ANCHOR, pose: p };
+  const frame = { id: nextUid++, w: SPRITE_W, h: SPRITE_H, px, anchor: ANCHOR };
+  if (cache.size >= CACHE_LIMIT) cache.clear();
   cache.set(key, frame);
+  lastKey = key;
+  lastFrame = frame;
   return frame;
 }

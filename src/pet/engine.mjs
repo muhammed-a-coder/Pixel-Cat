@@ -34,8 +34,8 @@ export const DEFAULT_CONFIG = {
   fishRestitution: 0.30,
   fishFriction: 0.58,
   fishMinBounce: 60,
-  catchHoldTime: 2.2,
-  respawnDelay: 1.4,
+  catchHoldTime: 1.2,
+  respawnDelay: 0.4,
   lookId: 'tuxedo',
 };
 
@@ -215,65 +215,66 @@ export function moveFish(pet, x, y) {
 export function throwFish(pet, vx, vy) {
   const f = pet.fish;
   f.state = 'flying';
+  // keep the whole arc inside the window: whatever the flick, the fish stays
+  // somewhere it can be seen and picked up again
+  const headroom = Math.max(8, f.y - 10);
+  const maxUp = -Math.sqrt(2 * pet.cfg.gravity * headroom);
   f.vx = clamp(vx, -900, 900);
-  f.vy = clamp(vy, -1200, 300);
+  f.vy = clamp(vy, maxUp, 300);
   f.lastActionT = pet.t;
   emit(pet, 'fish-throw', { vx: f.vx, vy: f.vy });
 }
 
-// Run the fish's flight forward without mutating the pet: used to send the cat
-// to where the fish is going to land rather than where it is right now.
+// One integration step, shared by the live fish and by the landing prediction so
+// the cat always chases the spot the fish is really going to stop at. Both run it
+// at a fixed 1/120 s, so the two trajectories are the same trajectory.
+function fishStep(f, dt, cfg, width, floorY) {
+  f.vy += cfg.gravity * dt;
+  f.x += f.vx * dt;
+  f.y += f.vy * dt;
+  if (f.x < 5) { f.x = 5; f.vx = Math.abs(f.vx) * cfg.fishFriction; }
+  if (f.x > width - 5) { f.x = width - 5; f.vx = -Math.abs(f.vx) * cfg.fishFriction; }
+  // ceiling: a flick must not fire the fish out of the window where it cannot be
+  // seen or picked up
+  if (f.y < 6) { f.y = 6; f.vy = Math.abs(f.vy) * cfg.fishRestitution; }
+  const floor = floorY - 4;
+  if (f.y > floor) {
+    f.y = floor;
+    f.vy = -f.vy * cfg.fishRestitution;
+    f.vx *= cfg.fishFriction;
+    if (Math.abs(f.vy) < cfg.fishMinBounce) { f.vy = 0; f.vx = 0; return true; }
+  }
+  return false;
+}
+
+// Run the fish's flight forward without mutating the pet.
 export function predictLanding(pet, { maxTime = 8 } = {}) {
   const f = pet.fish;
-  if (f.state === 'resting') return { x: f.x, y: f.y, t: 0 };
-  if (f.state === 'held' || f.state === 'caught') return { x: f.x, y: f.y, t: 0 };
-  const { gravity, fishRestitution, fishFriction, fishMinBounce } = pet.cfg;
-  let x = f.x;
-  let y = f.y;
-  let vx = f.vx;
-  let vy = f.vy;
+  if (f.state !== 'flying') return { x: f.x, y: f.y, t: 0 };
+  const sim = { x: f.x, y: f.y, vx: f.vx, vy: f.vy };
   const dt = 1 / 120;
-  const floor = pet.floorY - 4;
   for (let t = 0; t < maxTime; t += dt) {
-    vy += gravity * dt;
-    x += vx * dt;
-    y += vy * dt;
-    if (x < 5) { x = 5; vx = Math.abs(vx) * fishFriction; }
-    if (x > pet.width - 5) { x = pet.width - 5; vx = -Math.abs(vx) * fishFriction; }
-    if (y > floor) {
-      y = floor;
-      vy = -vy * fishRestitution;
-      vx *= fishFriction;
-      if (Math.abs(vy) < fishMinBounce) { vy = 0; vx = 0; return { x, y, t }; }
-    }
+    if (fishStep(sim, dt, pet.cfg, pet.width, pet.floorY)) return { x: sim.x, y: sim.y, t };
   }
-  return { x, y, t: maxTime };
+  return { x: sim.x, y: sim.y, t: maxTime };
 }
 
 function stepFish(pet, dt) {
   const f = pet.fish;
   if (f.state !== 'flying') {
-    if (f.state === 'resting') { f.rot = 0; }
+    if (f.state === 'resting') f.rot = 0;
     return;
   }
-  const { gravity, fishRestitution, fishFriction, fishMinBounce } = pet.cfg;
-  f.vy += gravity * dt;
-  f.x += f.vx * dt;
-  f.y += f.vy * dt;
   f.rot += (f.vx > 0 ? 1 : -1) * dt * 6;
-  const floor = pet.floorY - 4;
-  if (f.x < 5) { f.x = 5; f.vx = Math.abs(f.vx) * fishFriction; }
-  if (f.x > pet.width - 5) { f.x = pet.width - 5; f.vx = -Math.abs(f.vx) * fishFriction; }
-  if (f.y > floor) {
-    f.y = floor;
-    f.vy = -f.vy * fishRestitution;
-    f.vx *= fishFriction;
-    f.rot = 0;
-    if (Math.abs(f.vy) < fishMinBounce) {
-      f.vy = 0;
-      f.vx = 0;
+  let remaining = dt;
+  while (remaining > 1e-9) {
+    const h = Math.min(remaining, 1 / 120);
+    remaining -= h;
+    if (fishStep(f, h, pet.cfg, pet.width, pet.floorY)) {
+      f.rot = 0;
       f.state = 'resting';
       emit(pet, 'fish-land', { x: f.x });
+      return;
     }
   }
 }
@@ -422,6 +423,8 @@ function moveToward(pet, speed, dt, running) {
 
 // Which pose to draw right now. Kept next to the state machine so the frame the
 // renderer paints always matches the state the tests assert on.
+const quant = (v, n) => Math.round(v * n) / n;
+
 export function poseFor(pet) {
   switch (pet.state) {
     case 'sleep': {
@@ -433,16 +436,16 @@ export function poseFor(pet) {
     case 'catch':
       return poseCatch(pet.stateT < pet.cfg.catchHoldTime * 0.6 ? 1 : 0);
     case 'nuzzle':
-      return poseNuzzle(pet.phase % 1);
+      return poseNuzzle(quant(pet.phase % 1, 8));
     case 'chase':
-      return poseWalk(pet.phase % 1, { run: true });
+      return poseWalk(quant(pet.phase % 1, 12), { run: true });
     case 'walk':
-      return poseWalk(pet.phase % 1);
+      return poseWalk(quant(pet.phase % 1, 12));
     case 'idle':
     default: {
       const blink = pet.blinkT % 4.5 > 4.25 ? 'closed' : 'open';
       return poseStand({
-        tailPhase: (pet.phase * 0.6) % 1,
+        tailPhase: quant((pet.phase * 0.6) % 1, 10),
         eyes: blink,
         ears: pet.blinkT % 9 > 8.7 ? 'back' : 'up',
       });

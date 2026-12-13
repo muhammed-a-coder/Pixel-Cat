@@ -21,6 +21,10 @@ const LOOKS = [
   ['snow', 'Snow'],
 ];
 
+// The pet is drawn at an integer zoom; the tray's Size menu picks between these.
+const SIZES = [['Small', 1], ['Medium', 2], ['Large', 4], ['Extra large', 6]];
+let currentScale = SCALE;
+
 let win = null;
 let tray = null;
 let interactive = false;
@@ -69,9 +73,20 @@ function createWindow() {
   win.setIgnoreMouseEvents(true, { forward: true });
 
   win.loadFile(path.join(__dirname, '..', 'ui', 'index.html'), {
-    query: { scale: String(SCALE) },
+    query: { scale: String(currentScale) },
   });
   win.once('ready-to-show', () => win.showInactive());
+
+  // The shell knows where the cursor is even when the window is ignoring the
+  // mouse and Chromium has missed a move. Two numbers every 60 ms keep the
+  // renderer's hover state honest, which is what makes a second pickup reliable.
+  const cursorTimer = setInterval(() => {
+    if (!win || win.isDestroyed() || win.webContents.isLoading()) return;
+    const point = screen.getCursorScreenPoint();
+    const area = win.getContentBounds();
+    win.webContents.send('pet:cursor', { x: point.x - area.x, y: point.y - area.y });
+  }, 60);
+  win.on('closed', () => clearInterval(cursorTimer));
 
   win.on('closed', () => { win = null; });
 }
@@ -85,6 +100,20 @@ function setOnTop(value) {
   alwaysOnTop = !!value;
   if (!win || win.isDestroyed()) return;
   win.setAlwaysOnTop(alwaysOnTop, 'screen-saver');
+}
+
+// Changing the size reloads the renderer with the new zoom: the sprite scale is
+// baked into the page's coordinate system, so a reload is the honest way to
+// change it. The pet starts again from a fresh state.
+function setScale(next) {
+  if (!SIZES.some(([, value]) => value === next) || next === currentScale) return;
+  currentScale = next;
+  if (win && !win.isDestroyed()) {
+    win.loadFile(path.join(__dirname, '..', 'ui', 'index.html'), {
+      query: { scale: String(currentScale) },
+    });
+  }
+  buildTray();   // rebuild so the tick matches the live scale
 }
 
 function setInteractive(value) {
@@ -102,6 +131,15 @@ function buildTray() {
   tray = new Tray(image);
   tray.setToolTip('Pixel Cat');
   const menu = Menu.buildFromTemplate([
+    {
+      label: 'Size',
+      submenu: SIZES.map(([label, value]) => ({
+        label: `${label} (${value}x)`,
+        type: 'radio',
+        checked: value === currentScale,
+        click: () => setScale(value),
+      })),
+    },
     {
       label: 'Look',
       submenu: LOOKS.map(([id, label]) => ({
@@ -143,6 +181,12 @@ function runSelfTest() {
       out.renderer = await win.webContents.executeJavaScript(
         'window.__pet ? { ok: true, state: window.__pet.state, floorY: window.__pet.floorY, width: window.__pet.width } : { ok: false }');
       out.ignoreMouse = interactive === false;
+      // the tray checkbox path, end to end
+      setOnTop(true);
+      out.onTopAfterEnable = win.isAlwaysOnTop();
+      setOnTop(false);
+      out.onTopAfterDisable = win.isAlwaysOnTop();
+      out.scale = currentScale;
       const image = await win.capturePage();
       const png = image.toPNG();
       require('node:fs').writeFileSync(process.env.SELFTEST_OUT || '/tmp/electron-selftest.png', png);

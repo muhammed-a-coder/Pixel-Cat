@@ -13,6 +13,21 @@ test('the default pixel scale is 2, with PET_SCALE overriding and a 1-12 clamp',
   assert.match(app, /const scale = Math\.max\(1, Math\.floor\(Number\(params\.get\('scale'\)\) \|\| 2\)\);/);
 });
 
+test('the tray offers four sizes and the tick follows the live scale', () => {
+  assert.match(main, /const SIZES = \[\['Small', 1\], \['Medium', 2\], \['Large', 4\], \['Extra large', 6\]\];/);
+  assert.match(main, /label: 'Size',\s+submenu:/, 'there is a Size submenu');
+  assert.match(main, /function setScale\(next\)/, 'and a setScale');
+  assert.match(main, /checked: value === currentScale/, 'the radio tick follows the live scale');
+  assert.match(main, /let currentScale = SCALE;/, 'it starts on the default scale');
+});
+
+test('the shell feeds the renderer a polled cursor position', () => {
+  assert.match(main, /screen\.getCursorScreenPoint\(\)/, 'main polls the OS cursor');
+  assert.match(main, /'pet:cursor'/, 'and sends it to the renderer');
+  assert.match(readFileSync(new URL('../src/shell/preload.js', import.meta.url), 'utf8'),
+    /onCursor:/, 'the renderer can subscribe to it');
+});
+
 test('the pet is not always-on-top by default, and the tray can turn it on', () => {
   assert.match(main, /let alwaysOnTop = false;/, 'default is off');
   assert.match(main, /alwaysOnTop,\n\s+show: false,/, 'the window is created with that default');
